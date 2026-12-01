@@ -249,12 +249,19 @@ def _calculate_open_selections(
     rows: list[dict[str, object]] = []
     for _, row in selected.iterrows():
         ticker = row["ticker"]
-        if ticker not in adj_close.columns:
-            continue
-        entry_price = fills.loc[open_date, ticker] if open_date in fills.index else np.nan
-        as_of_price = adj_close.loc[as_of_date, ticker]
+        entry_price = np.nan
+        as_of_price = np.nan
+        if ticker in adj_close.columns:
+            entry_price = fills.loc[open_date, ticker] if open_date in fills.index else np.nan
+            as_of_price = adj_close.loc[as_of_date, ticker]
         if pd.isna(entry_price) or pd.isna(as_of_price) or entry_price <= 0:
-            continue
+            # A held name without prices would vanish from the basket and its
+            # sell order from the email; stop and get the data fixed instead.
+            raise RuntimeError(
+                f"Held {ticker} (basket {open_date.date()}) has no "
+                f"{'entry' if pd.isna(entry_price) or entry_price <= 0 else 'latest'} "
+                f"price as of {as_of_date.date()}; refresh its prices and re-run."
+            )
         rows.append(
             {
                 "rebalance_date": open_date.date().isoformat(),

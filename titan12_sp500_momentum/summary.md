@@ -1,6 +1,6 @@
 # Titan-12 Momentum Rotation Summary (S&P 500)
 
-Run timestamp: 2026-11-04T01:37:30.448545+00:00
+Run timestamp: 2026-12-01T20:37:07.045311+00:00
 
 Data freshness timestamp: 2026-11-02
 
@@ -10,7 +10,7 @@ Data freshness timestamp: 2026-11-02
 | setting              | value                   |
 |:---------------------|:------------------------|
 | start_date           | 2016-01-01              |
-| end_date             | 2026-11-03              |
+| end_date             | 2026-11-30              |
 | top_n                | 3                       |
 | benchmark            | SPY                     |
 | transaction_cost_bps | 5.0                     |
@@ -23,7 +23,7 @@ Start capital $10,000. Buy & hold uses $10,000 x (last_close / first_close) on a
 
 | Strategy          |   Final Equity |   Return |   CAGR |   Max DD |   Sharpe |   Alpha |   Beta |
 |:------------------|---------------:|---------:|-------:|---------:|---------:|--------:|-------:|
-| Titan-12 Momentum |      43,173.93 |  331.74% | 16.19% |  -37.36% |     0.58 |   2.13% |   1.30 |
+| Titan-12 Momentum |      43,173.94 |  331.74% | 16.19% |  -37.36% |     0.58 |   2.13% |   1.30 |
 | SPY Buy & Hold    |      38,464.26 |  284.64% | 14.82% |  -23.79% |     0.94 |   0.00% |   1.00 |
 
 ## Summary Stats
@@ -36,6 +36,16 @@ Start capital $10,000. Buy & hold uses $10,000 x (last_close / first_close) on a
 
 2026-10-01: MRNA, DELL, MRVL
 
+
+## Next Rebalance 2026-12-01 (signal locked 2026-11-30)
+
+Final: MRNA, PANW, CRWD
+
+Baseline (pre-exclusion): MRNA, PANW, CRWD
+
+Excluded sister Nasdaq next picks: ZS, INSM, REGN
+
+Signal uses monthly returns through the last close; the fill is the next open.
 
 ## Final Top 3 (Nasdaq-Overlap Excluded)
 
@@ -64,13 +74,13 @@ Excluded sister Nasdaq top picks: CRWD, MU, PANW
 
 | issue_type                   |   count |
 |:-----------------------------|--------:|
-| insufficient_history         |    6247 |
-| missing_price_history        |    4290 |
-| download_failed              |     176 |
+| insufficient_history         |    6344 |
+| missing_price_history        |    4193 |
+| download_failed              |     175 |
 | insufficient_selection_count |      13 |
 | missing_sister_basket        |       7 |
 
-Showing the first 50 of 10,733 issues. Full list: logs/data_quality_report.csv
+Showing the first 50 of 10,732 issues. Full list: logs/data_quality_report.csv
 
 | date   | ticker   | issue_type      | message                       |
 |:-------|:---------|:----------------|:------------------------------|
@@ -84,7 +94,6 @@ Showing the first 50 of 10,733 issues. Full list: logs/data_quality_report.csv
 |        | ALTR     | download_failed | No rows returned by yfinance. |
 |        | ALXN     | download_failed | No rows returned by yfinance. |
 |        | ANR      | download_failed | No rows returned by yfinance. |
-|        | ANSS     | download_failed | No rows returned by yfinance. |
 |        | APOL     | download_failed | No rows returned by yfinance. |
 |        | ARG      | download_failed | No rows returned by yfinance. |
 |        | ARNC     | download_failed | No rows returned by yfinance. |
@@ -124,8 +133,9 @@ Showing the first 50 of 10,733 issues. Full list: logs/data_quality_report.csv
 |        | DJ       | download_failed | No rows returned by yfinance. |
 |        | DNB      | download_failed | No rows returned by yfinance. |
 |        | DNR      | download_failed | No rows returned by yfinance. |
+|        | DO       | download_failed | No rows returned by yfinance. |
 
 ## Test Results
 
-`pytest -q`: 39 passed in 0.49s
+`pytest -q`: 40 passed in 0.63s
 

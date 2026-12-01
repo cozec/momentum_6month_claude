@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import numpy as np
+import pytest
 import pandas as pd
 
 from src import backtest
@@ -94,6 +95,24 @@ def _next_basket_inputs(last_day: str) -> tuple[pd.DataFrame, pd.DataFrame, pd.D
     )
     monthly_returns = calculate_monthly_returns(calculate_month_end_prices(adj_close))
     return membership, monthly_returns, adj_close
+
+
+def test_open_basket_raises_when_held_name_goes_stale() -> None:
+    """A held name with no latest price raises instead of silently vanishing."""
+
+    membership, monthly_returns, adj_close = _next_basket_inputs("2026-11-30")
+    config = BacktestConfig(end_date="2026-11-30", top_n=3)
+    open_date = pd.Timestamp("2026-11-02")
+    picks = backtest._calculate_open_selections(
+        config, membership, monthly_returns, adj_close, adj_close, open_date
+    )
+    assert picks["ticker"].tolist() == ["AAA", "BBB", "CCC"]
+
+    adj_close.loc["2026-11-03":, "BBB"] = np.nan
+    with pytest.raises(RuntimeError, match="Held BBB"):
+        backtest._calculate_open_selections(
+            config, membership, monthly_returns, adj_close, adj_close, open_date
+        )
 
 
 def test_next_session_skips_weekend_and_holiday() -> None:
