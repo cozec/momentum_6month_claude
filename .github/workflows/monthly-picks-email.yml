@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       run: ${{ steps.gate.outputs.run }}
+      date: ${{ steps.gate.outputs.date }}
     defaults:
       run:
         working-directory: nasdaq100_momentum_backtest
@@ -52,19 +53,19 @@ jobs:
           import os
           from datetime import datetime
           from zoneinfo import ZoneInfo
-          import pandas as pd
-          from src.nyse_calendar import first_session_on_or_after, last_session_before
+          from src.nyse_calendar import month_end_session
 
-          # The cron fires at 18:30 ET; the 6-hour offset keeps a run GitHub
-          # starts late, even past midnight, on its scheduled date.
-          now = datetime.now(ZoneInfo("America/New_York")) - pd.Timedelta(hours=6)
-          today = pd.Timestamp(now.date())
-          next_entry = first_session_on_or_after(today + pd.offsets.MonthBegin(1))
-          last = last_session_before(next_entry)
-          run = today == last or "${{ github.event_name }}" == "workflow_dispatch"
-          print(f"today={today.date()} last session={last.date()} run={run}")
+          # GitHub often starts the 18:30 ET cron hours late (12.5 h on
+          # 2026-11-30), so judge by the latest completed close, not the date.
+          now = datetime.now(ZoneInfo("America/New_York")).replace(tzinfo=None)
+          session = month_end_session(now)
+          if "${{ github.event_name }}" == "workflow_dispatch":
+              session = session or now
+          run = session is not None
+          date = session.strftime("%Y-%m-%d") if run else ""
+          print(f"now={now:%Y-%m-%d %H:%M} ET month-end session={date or None} run={run}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-              f.write(f"run={'true' if run else 'false'}\n")
+              f.write(f"run={'true' if run else 'false'}\ndate={date}\n")
           EOF
 
   month-end:
@@ -75,6 +76,10 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      # The month-end session this run handles (New York date), even when
+      # GitHub starts the run after midnight.
+      MONTH_END_DATE: ${{ needs.gate.outputs.date }}
     defaults:
       run:
         working-directory: nasdaq100_momentum_backtest
@@ -111,7 +116,7 @@ jobs:
         continue-on-error: true
         working-directory: titan12_sp500_momentum
         run: >-
-          python scripts/month_end.py
+          python scripts/month_end.py --today "$MONTH_END_DATE"
           ${{ github.event_name == 'workflow_dispatch' && '--force' || '' }}
           --email-json ${{ github.workspace }}/titan12_email.json
 
@@ -121,7 +126,7 @@ jobs:
           git config user.name "Adam Wang"
           git config user.email "yadongwang@gmail.com"
           git add report.html titan12_sp500_momentum/report.html
-          git diff --cached --quiet || git commit -m "Month-end report snapshot $(TZ=America/New_York date +%F)"
+          git diff --cached --quiet || git commit -m "Month-end report snapshot $MONTH_END_DATE"
           # Refreshed price CSVs stay uncommitted, hence the autostash.
           git pull --rebase --autostash origin main
           git push

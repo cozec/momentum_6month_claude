@@ -57,3 +57,25 @@ def first_session_on_or_after(day) -> pd.Timestamp:
 def last_session_before(day) -> pd.Timestamp:
     """Return the last NYSE trading day strictly before ``day``."""
     return pd.Timestamp(day).normalize() - NYSE_SESSION
+
+
+def month_end_session(now) -> pd.Timestamp | None:
+    """Return the month-end session a run at ``now`` should handle, or None.
+
+    ``now`` is a naive New York wall-clock time. The run belongs to the
+    latest session whose 16:00 close has passed. It counts only when that
+    session is the last of its month, its close was less than 24 hours ago
+    and the next session has not opened yet. GitHub can start a scheduled run
+    many hours late, so the date alone is not enough; the next day's cron
+    fires more than 24 hours after the close, so it never runs twice.
+    """
+    now = pd.Timestamp(now)
+    session = last_session_before(now.normalize() + pd.Timedelta(days=1))
+    if now < session + pd.Timedelta(hours=16):
+        session = last_session_before(session)
+    next_session = first_session_on_or_after(session + pd.Timedelta(days=1))
+    if next_session.month == session.month:
+        return None
+    deadline = min(session + pd.Timedelta(hours=40),
+                   next_session + pd.Timedelta(hours=9, minutes=30))
+    return session if now < deadline else None

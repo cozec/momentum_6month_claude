@@ -394,7 +394,8 @@ def main(today: Optional[str] = None) -> int:
         sys.stderr.write(f"Missing env vars: {', '.join(missing)}\n")
         return 1
 
-    today = today or datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+    today = (today or os.environ.get("MONTH_END_DATE")
+             or datetime.now(ZoneInfo("America/New_York")).strftime("%Y-%m-%d"))
     _warm_service()
     try:
         bundle = _fetch_dashboard()

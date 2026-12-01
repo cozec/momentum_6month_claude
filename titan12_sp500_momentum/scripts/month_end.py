@@ -342,6 +342,10 @@ def parse_args() -> argparse.Namespace:
     """Parse CLI arguments."""
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--today", default="",
+                        help="New York date to run as (YYYY-MM-DD); defaults to now. The "
+                             "month-end Action passes the locking session when GitHub "
+                             "starts the run after midnight.")
     parser.add_argument("--force", action="store_true",
                         help="Run outside the month-end window and ignore the sent state.")
     parser.add_argument("--dry-run", action="store_true",
@@ -362,7 +366,7 @@ def main() -> int:
 
     args = parse_args()
     load_env()
-    today = pd.Timestamp(datetime.now(NEW_YORK).date())
+    today = pd.Timestamp(args.today or datetime.now(NEW_YORK).date())
     lock = lock_date(today).date().isoformat()
     if not args.force:
         if not in_window(today):

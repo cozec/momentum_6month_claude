@@ -24,7 +24,7 @@ from src.backtest import (  # noqa: E402
 )
 from src import download_data  # noqa: E402
 from src.config import BacktestConfig  # noqa: E402
-from src.nyse_calendar import NYSEHolidayCalendar  # noqa: E402
+from src.nyse_calendar import NYSEHolidayCalendar, month_end_session  # noqa: E402
 from src.signals import (  # noqa: E402
     calculate_momentum_scores,
     calculate_monthly_returns,
@@ -631,6 +631,42 @@ class TestIncrementalCacheAdjustment(unittest.TestCase):
                 force_refresh=True, full_refresh=False,
             )
         self.assertEqual(dl.call_count, 1)
+
+
+class TestMonthEndSession(unittest.TestCase):
+    """The month-end gate tolerates late GitHub cron starts without double runs."""
+
+    def check(self, now: str, expected) -> None:
+        """Assert the session a run at New York time ``now`` belongs to."""
+        got = month_end_session(pd.Timestamp(now))
+        self.assertEqual(got, None if expected is None else pd.Timestamp(expected), now)
+
+    def test_on_time_run(self) -> None:
+        self.check("2026-11-30 18:30", "2026-11-30")
+
+    def test_late_run_before_next_open(self) -> None:
+        # The real Nov 2026 case: GitHub started the run at 06:07 ET Dec 1.
+        self.check("2026-12-01 06:07", "2026-11-30")
+
+    def test_run_after_next_open_skips(self) -> None:
+        self.check("2026-12-01 10:00", None)
+
+    def test_before_close_skips(self) -> None:
+        self.check("2026-11-30 15:00", None)
+
+    def test_not_month_end_skips(self) -> None:
+        self.check("2026-11-27 18:30", None)
+        self.check("2026-11-29 18:30", None)
+
+    def test_friday_month_end_runs_once(self) -> None:
+        self.check("2026-07-31 18:30", "2026-07-31")
+        self.check("2026-08-01 10:00", "2026-07-31")
+        # Saturday's own cron fires more than 24 hours after the close.
+        self.check("2026-08-01 18:30", None)
+
+    def test_year_end_holiday(self) -> None:
+        self.check("2026-12-31 18:30", "2026-12-31")
+        self.check("2027-01-01 18:30", None)
 
 
 if __name__ == "__main__":
