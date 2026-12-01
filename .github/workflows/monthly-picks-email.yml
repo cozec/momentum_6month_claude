@@ -1,8 +1,10 @@
 name: Month-end report and picks email
 
-# Runs every evening from the 26th to the 31st at 22:30 UTC (6:30 pm EDT /
-# 5:30 pm EST, after the US close settles) and does real work only on the
-# month's last NYSE trading day — the close that locks next month's picks.
+# Runs at 9 pm New York time every evening from the 26th to the 31st and
+# does real work only on the month's last NYSE trading day — the close that
+# locks next month's picks. Cron is UTC, so 9 pm ET is 01:00 UTC (EDT) or
+# 02:00 UTC (EST) the next day; both are scheduled and the gate keeps only the
+# one matching today's offset.
 # Cron can't express "last trading day", hence the daily window plus the
 # calendar check. Everything runs on the runner (no hosted backend):
 #   1. start the Nasdaq-100 dashboard locally and refresh prices,
@@ -16,7 +18,8 @@ name: Month-end report and picks email
 # The manual trigger always runs (FORCE_SEND) for smoke tests.
 on:
   schedule:
-    - cron: "30 22 26-31 * *"
+    - cron: "0 1 27-31,1 * *"  # 9 pm EDT, ET dates 26-31
+    - cron: "0 2 27-31,1 * *"  # 9 pm EST, ET dates 26-31
   workflow_dispatch:
 
 permissions:
@@ -55,12 +58,18 @@ jobs:
           from zoneinfo import ZoneInfo
           from src.nyse_calendar import month_end_session
 
-          # GitHub often starts the 18:30 ET cron hours late (12.5 h on
+          # GitHub often starts a scheduled run hours late (12.5 h on
           # 2026-11-30), so judge by the latest completed close, not the date.
-          now = datetime.now(ZoneInfo("America/New_York")).replace(tzinfo=None)
+          ny = datetime.now(ZoneInfo("America/New_York"))
+          now = ny.replace(tzinfo=None)
           session = month_end_session(now)
           if "${{ github.event_name }}" == "workflow_dispatch":
               session = session or now
+          else:
+              # Keep only the 9 pm ET cron: 01:00 UTC in EDT, 02:00 UTC in EST.
+              want = "0 1 " if ny.utcoffset().total_seconds() == -4 * 3600 else "0 2 "
+              if not "${{ github.event.schedule }}".startswith(want):
+                  session = None
           run = session is not None
           date = session.strftime("%Y-%m-%d") if run else ""
           print(f"now={now:%Y-%m-%d %H:%M} ET month-end session={date or None} run={run}")
